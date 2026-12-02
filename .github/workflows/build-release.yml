@@ -1,0 +1,53 @@
+name: Build release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK components
+        run: |
+          sdkmanager --install "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Generate CI signing key
+        env:
+          CI_KEYSTORE: ${{ github.workspace }}/ci-upload.jks
+        run: |
+          keytool -genkeypair -v -keystore "$CI_KEYSTORE" -alias upload \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=CrimsonFeed CI, OU=CI, O=CrimsonFeed, L=Unknown, ST=Unknown, C=US" > /dev/null
+
+      - name: Build APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/ci-upload.jks
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease -x minifyReleaseWithR8 -x lintVitalRelease -x lintVitalAnalyzeRelease --no-daemon --console=plain
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          test -n "$APK"
+          gh release create "v4.9-ci-${{ github.run_number }}" "$APK" \
+            --title "CrimsonFeed v4.9 (CI build)" \
+            --notes "Automated release build from GitHub Actions."
