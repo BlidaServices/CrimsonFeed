@@ -42,7 +42,7 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/ci-upload.jks
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease -x minifyReleaseWithR8 -x lintVitalRelease -x lintVitalAnalyzeRelease --no-daemon --console=plain
+          ./gradlew assembleRelease -x lintVitalRelease -x lintVitalAnalyzeRelease --no-daemon --console=plain
 
       - name: Publish release
         env:
